@@ -10,6 +10,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,17 +43,37 @@ public class TechNewspaper {
                 - 一面トップ(最重要3件)
                 - カテゴリ別(AI/開発/セキュリティ/ガジェット等)に各記事2行要約+URL
                 - 最後に「編集後記」を一言
-                日本語、Markdownで出力。
+                出力は日本語のMarkdown本文のみ。見出しは「##」から始め、
+                全体を```markdownなどのコードブロックで囲まないこと。
+                記事のURLは [タイトル](URL) 形式のリンクにすること。
 
                 %s
                 """.formatted(String.join("\n", items));
 
-        // 環境変数 GEMINI_API_KEY を自動で読み込む
-        Client client = new Client();
+        Client client = new Client(); // 環境変数 GEMINI_API_KEY を自動で読み込む
         GenerateContentResponse response =
                 client.models.generateContent("gemini-3.8-flash", prompt, null);
 
-        System.out.println(response.text());
+        String body = stripCodeFence(response.text());
+        String today = LocalDate.now(ZoneId.of("Asia/Tokyo")).toString();
+        String markdown = "# IT技術新聞 " + today + "\n\n" + body + "\n";
+
+        Path out = Path.of("output", "newspaper-" + today + ".md");
+        Files.createDirectories(out.getParent());
+        Files.writeString(out, markdown, StandardCharsets.UTF_8);
+
+        System.out.println("保存しました: " + out.toAbsolutePath());
+    }
+
+    /** モデルが全体を ```markdown ... ``` で囲んだ場合に外す */
+    static String stripCodeFence(String s) {
+        String t = s.trim();
+        if (t.startsWith("```")) {
+            int firstNewline = t.indexOf('\n');
+            if (firstNewline > 0) t = t.substring(firstNewline + 1);
+            if (t.endsWith("```")) t = t.substring(0, t.length() - 3);
+        }
+        return t.trim();
     }
 
     static List<String> fetchItems(HttpClient http, String url, int limit) throws Exception {
@@ -61,7 +86,7 @@ public class TechNewspaper {
                 .newDocumentBuilder()
                 .parse(new ByteArrayInputStream(body));
 
-        NodeList nodes = doc.getElementsByTagName("item"); // RSS 2.0 / RSS 1.0 両対応
+        NodeList nodes = doc.getElementsByTagName("item");
         List<String> result = new ArrayList<>();
         for (int i = 0; i < Math.min(limit, nodes.getLength()); i++) {
             Element item = (Element) nodes.item(i);
