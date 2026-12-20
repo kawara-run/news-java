@@ -1,0 +1,19 @@
+name: daily-newspaper
+on:
+  schedule:
+    - cron: "0 22 * * *"   # UTC 22:00 = 日本時間 7:00
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - run: mvn -q compile exec:java
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
