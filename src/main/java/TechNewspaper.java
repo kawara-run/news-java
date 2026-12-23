@@ -23,7 +23,8 @@ public class TechNewspaper {
     static final List<String> FEEDS = List.of(
             "https://hnrss.org/frontpage",
             "https://zenn.dev/feed",
-            "https://b.hatena.ne.jp/hotentry/it.rss"
+            "https://b.hatena.ne.jp/hotentry/it.rss",
+            "https://gigazine.net/news/rss_2.0/"
     );
 
     public static void main(String[] args) throws Exception {
